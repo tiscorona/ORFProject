@@ -1,7 +1,7 @@
 #!/bin/bash
-rm ffn.txt faa.txt
 
 fn="100226.110.2"
+rm -f "${fn}.ffn" "${fn}.faa"
 
 # This calls from another file that will translate the sequence into an amino acid 
 source ./translationKEY.sh
@@ -10,7 +10,7 @@ source ./translationKEY.sh
 find_orfs() {
 sed -E 's/.../& /g ; s/taa|tag|tga/&\n/g' | 
   sed 's/atg/\n&/ ; s/^ //' |
-  grep -E '^atg.*(tag|taa|tga)'
+  grep -E '^atg.*(tag|taa|tga)$'
 }
 
 # This will clean up the input and put it into a large forward string. 
@@ -21,39 +21,40 @@ sed -n '/^>/,/^>/p' "$fn" |
 # Reverse Strand
 tr 'atgc' 'tacg' < fs.txt | rev > rs.txt
 
-# Forward and Reverse strand
 fSum=0
 rSum=0
 
 for frame in 1 2 3; do
+  #Forward Strand
   count=$(cut -c "${frame}-" fs.txt |
     find_orfs |
     grep -n '^' |
     sed -E "s/^([0-9]+):(.*)/>FR+${frame}_ORF_\1\n\2/" |
-    tee -a ffn.txt |
+    tee -a "${fn}.ffn" |
     grep -c "^>FR+${frame}_ORF")
 
   fSum=$((fSum + count))
   echo "F+$frame ORFs: $count"
-
+  # Reverse Strand
   count=$(cut -c "${frame}-" rs.txt |
     find_orfs |
     grep -n '^' |
     sed -E "s/^([0-9]+):(.*)/>FR-${frame}_ORF_\1\n\2/" |
-    tee -a ffn.txt |
+    tee -a "${fn}.ffn" |
     grep -c "^>FR-${frame}_ORF")
 
   rSum=$((rSum + count))
   echo "F-$frame ORFs: $count"
-
-  translation ffn.txt > faa.txt
+  
+  # Translate
+  translation "${fn}.ffn" > "${fn}.faa"
+  
 done
 
 echo -e "\nForward ORFs: $fSum\nReverse ORFs: $rSum\n"
 
-# Translate, then remove spaces from sequence lines in both files
-traslation ffn.txt > faa.txt
-sed -i '/^>/!s/[[:blank:]]//g' ffn.txt faa.txt
+# Clean the black spaces
+sed -i '/^>/!s/[[:blank:]]//g' "${fn}.ffn" "${fn}.faa"
 
 # just to clean the data
 rm fs.txt rs.txt
